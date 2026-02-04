@@ -7,11 +7,14 @@ class ChipPlacementEnv(gym.Env):
     def __init__(
         self, 
         grid_size: int = 10, 
-        num_blocks: int = 5
+        num_blocks: int = 5,
+        max_attempts_per_block: int = 10
     ):
         super().__init__()
         self.grid_size=grid_size
         self.num_blocks=num_blocks
+        self.attempts_for_current_block = 0
+        self.max_attempts_per_block = max_attempts_per_block
 
         # Action: Discreet coordination selection (0 to grid_size^2-1)
         self.action_space=spaces.Discrete(grid_size**2)
@@ -49,6 +52,7 @@ class ChipPlacementEnv(gym.Env):
 
         if self.grid[x, y] == 1:
             reward = -10
+            self.attempts_for_current_block += 1
         else:
             # Place the block
             self.grid[x, y] = 1
@@ -58,7 +62,20 @@ class ChipPlacementEnv(gym.Env):
             if len(self.placed_coords) > 1:
                 reward -= self._calculate_hpwl()
         
-        self.current_block_idx += 1
+            self.current_block_idx += 1
+            self.attempts_for_current_block = 0
+
+        if self.attempts_for_current_block >= self.max_attempts_per_block:
+            # Find first free cell
+            free_cells = np.argwhere(self.grid == 0)
+            if len(free_cells) > 0:
+                fx, fy = free_cells[0]
+                self.grid[fx, fy] = 1
+                self.placed_coords.append((fx, fy))
+
+            reward -= 20  # extra penalty for being rescued
+            self.current_block_idx += 1
+            self.attempts_for_current_block = 0
 
         # Check if all blocks are placed
         if self.current_block_idx >= self.num_blocks:

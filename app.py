@@ -27,6 +27,7 @@ with st.sidebar:
 # Initialize environment
 env = ChipPlacementEnv(grid_size=grid_size, num_blocks=num_blocks)
 
+# model = PPO.load("chip_placer")
 model = PPO("MultiInputPolicy", env, verbose=0)
 
 if run_sim:
